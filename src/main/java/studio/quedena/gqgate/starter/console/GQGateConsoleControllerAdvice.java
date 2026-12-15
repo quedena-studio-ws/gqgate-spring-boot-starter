@@ -13,12 +13,14 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import studio.quedena.gqgate.starter.model.GQGateConflictException;
 import studio.quedena.gqgate.starter.model.GQGateNotFoundException;
 import studio.quedena.gqgate.starter.model.GQGateRejectedException;
+import studio.quedena.gqgate.starter.roles.GQGateRolesController;
 
 import java.util.Map;
 
 /** Maps console errors to ProblemDetail without internal details. */
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = {GQGateConsoleController.class, GQGateCapabilitiesController.class})
+@RestControllerAdvice(assignableTypes = {GQGateConsoleController.class, GQGateCapabilitiesController.class,
+        GQGateRolesController.class})
 public class GQGateConsoleControllerAdvice {
     private static final Logger log = LoggerFactory.getLogger(GQGateConsoleControllerAdvice.class);
 
