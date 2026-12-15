@@ -12,7 +12,7 @@ The role routes of the contract (`/users`, `/roles`, `/users/{userId}/roles`) st
 
 ## Installation
 
-Requires Java 21+ and Spring Boot 3.5 (servlet stack with Spring Security). The artifact is built from this repository's tags by JitPack:
+Works with **Spring Boot 3.5 and 4.x** (servlet stack with Spring Security), Java 17+. The jar has no Jackson dependency and declares Spring as `provided`, so your application's Boot version supplies it; CI tests both lines. The artifact is built from this repository's tags by JitPack:
 
 ```xml
 <repositories>
@@ -25,7 +25,7 @@ Requires Java 21+ and Spring Boot 3.5 (servlet stack with Spring Security). The 
 <dependency>
     <groupId>com.github.quedena-studio-ws</groupId>
     <artifactId>gqgate-spring-boot-starter</artifactId>
-    <version>v0.1.0</version>
+    <version>v0.2.0</version>
 </dependency>
 ```
 
@@ -92,10 +92,11 @@ class BanksConsole {
 - Field types: `TEXT`, `NUMBER`, `DATE`, `DATETIME`, `BOOLEAN`, `ENUM` (Java enums and `options` become `ENUM`). Fields are required by default. Bean Validation annotations on the input record are applied after the contract checks.
 - Action parameters: one input record, a `@GQGateItemId String` (mandatory for `ITEM` scope, forbidden for `COLLECTION`) and a `GQGateOperator` (GQ Gate administrator and idempotency key). Return `void`, a `String` message or a `GQGateActionResult`.
 - Dangerous actions declare `danger = true` and a `confirmation` text.
+- `availableWhen = @GQGateWhen(column = "status", values = "Activo")` (ITEM actions only) tells GQ Gate to offer the action only on rows whose column value, as text, is one of the values; for example `activate` only on inactive records. It is a display rule: the action must still validate and stay idempotent.
 - Throw `GQGateRejectedException` (400, optional per-field errors), `GQGateNotFoundException` (404) or `GQGateConflictException` (409). Other exceptions answer a generic 500.
 - Business rules stay in the application. Keep actions naturally idempotent: GQ Gate never retries an uncertain action automatically, but an operator may repeat it.
 
-`@WebMvcTest` slices include the starter automatically, so controller tests exercise the same GQ Gate chain as runtime.
+`@WebMvcTest` slices (Boot 3.5 and 4) include the starter automatically, so controller tests exercise the same GQ Gate chain as runtime.
 
 Every declaration is validated at startup; one outside the contract fails the application context with a message naming it.
 
@@ -116,7 +117,8 @@ Actions require the `Idempotency-Key` and `X-GQGate-Operator` headers (1–255 c
 ## Development
 
 ```bash
-mvn verify   # unit and MockMvc tests, Java 21+
+mvn clean verify          # Spring Boot 3.5
+mvn clean verify -Pboot4  # Spring Boot 4.1 (Java 25)
 ```
 
 Releases follow Git Flow (`develop`, `release/x.y.z`, `main`) and SemVer; each `vX.Y.Z` tag is a JitPack version.
