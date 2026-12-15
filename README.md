@@ -37,7 +37,7 @@ gqgate:
   role-cardinality: MULTIPLE             # SINGLE or MULTIPLE roles per user
 ```
 
-Without `token-sha256` every integration request is rejected with `401`. Store only the hash; never the token. Remove any hand-written GQ Gate security chain, service-token filter or `/capabilities` route from the application: the starter owns them. To replace the chain, declare a bean named `gqgateSecurityFilterChain`.
+Map the variable explicitly as above: relaxed binding would read `GQGATE_TOKEN_SHA256` as `gqgate.token.sha256`, not `gqgate.token-sha256`. Without the hash every integration request is rejected with `401`. Store only the hash; never the token. Remove any hand-written GQ Gate security chain, service-token filter or `/capabilities` route from the application: the starter owns them. To replace the chain, declare a bean named `gqgateSecurityFilterChain`.
 
 ## Declaring the console
 
@@ -64,7 +64,7 @@ class PlatformMetrics {
 | `BREAKDOWN` | `List<GQGateSlice>` |
 | `TABLE` | `GQGateTable` |
 
-Units: `COUNT`, `CURRENCY` (requires `currency = "PEN"` or another ISO 4217 code), `PERCENT`, `DECIMAL`. A metric takes a `GQGatePeriod` only when `period = true`. **Metrics are aggregated data: never expose names, emails, phone numbers or individual financial data of end users.**
+Units: `COUNT`, `CURRENCY` (requires `currency = "PEN"` or another ISO 4217 code), `PERCENT` (percentage points: `12.5` means 12.5 %), `DECIMAL`. A metric takes a `GQGatePeriod` only when `period = true`. **Metrics are aggregated data: never expose names, emails, phone numbers or individual financial data of end users.**
 
 ### Resources and actions
 
@@ -94,6 +94,8 @@ class BanksConsole {
 - Dangerous actions declare `danger = true` and a `confirmation` text.
 - Throw `GQGateRejectedException` (400, optional per-field errors), `GQGateNotFoundException` (404) or `GQGateConflictException` (409). Other exceptions answer a generic 500.
 - Business rules stay in the application. Keep actions naturally idempotent: GQ Gate never retries an uncertain action automatically, but an operator may repeat it.
+
+`@WebMvcTest` slices include the starter automatically, so controller tests exercise the same GQ Gate chain as runtime.
 
 Every declaration is validated at startup; one outside the contract fails the application context with a message naming it.
 
