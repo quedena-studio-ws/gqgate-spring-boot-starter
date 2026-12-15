@@ -4,9 +4,13 @@ import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Configuration;
+import studio.quedena.gqgate.starter.roles.GQGateRoleDirectory;
+import studio.quedena.gqgate.starter.roles.GQGateRolesController;
 import studio.quedena.gqgate.starter.console.*;
 import studio.quedena.gqgate.starter.security.GQGateSecurityConfiguration;
 
@@ -17,6 +21,12 @@ import studio.quedena.gqgate.starter.security.GQGateSecurityConfiguration;
 @Import({GQGateSecurityConfiguration.class, GQGateCapabilitiesController.class, GQGateConsoleController.class,
         GQGateConsoleControllerAdvice.class})
 public class GQGateAutoConfiguration {
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnBean(GQGateRoleDirectory.class)
+    @Import(GQGateRolesController.class)
+    static class RoleRoutesConfiguration {
+    }
 
     @Bean
     public static GQGateConsoleRegistry gqgateConsoleRegistry(ListableBeanFactory beanFactory) {
