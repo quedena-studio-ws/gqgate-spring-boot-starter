@@ -191,7 +191,7 @@ public class GQGateConsoleRegistry implements SmartInitializingSingleton {
         Map<Method, GQGateAction> actionMethods = MethodIntrospector.selectMethods(type,
                 (MethodIntrospector.MetadataLookup<GQGateAction>) m -> AnnotatedElementUtils.findMergedAnnotation(m, GQGateAction.class));
         List<ActionBinding> actionList = new ArrayList<>();
-        actionMethods.forEach((method, action) -> actionList.add(action(bean, method, action, where)));
+        actionMethods.forEach((method, action) -> actionList.add(action(bean, method, action, where, columnIds)));
         actionList.sort(Comparator.comparingInt(ActionBinding::order).thenComparing(a -> a.descriptor().id()));
         Map<String, ActionBinding> actions = new LinkedHashMap<>();
         for (ActionBinding action : actionList) {
@@ -206,7 +206,8 @@ public class GQGateConsoleRegistry implements SmartInitializingSingleton {
                 actions, annotation.order());
     }
 
-    private ActionBinding action(Object bean, Method method, GQGateAction annotation, String resourceWhere) {
+    private ActionBinding action(Object bean, Method method, GQGateAction annotation, String resourceWhere,
+                                 Set<String> columnIds) {
         String where = resourceWhere + " action " + annotation.id();
         requireId(annotation.id(), where);
         requireText(annotation.title(), where + " title");
@@ -238,6 +239,22 @@ public class GQGateConsoleRegistry implements SmartInitializingSingleton {
         if (annotation.danger() && annotation.confirmation().isBlank()) {
             throw new IllegalStateException(where + ": a dangerous action requires a confirmation text");
         }
+        GQGateCatalog.AvailableWhen availableWhen = null;
+        GQGateWhen when = annotation.availableWhen();
+        if (!when.column().isBlank()) {
+            if (!item) {
+                throw new IllegalStateException(where + ": availableWhen applies only to ITEM actions");
+            }
+            if (!columnIds.contains(when.column())) {
+                throw new IllegalStateException(where + ": availableWhen column " + when.column() + " is not a declared column");
+            }
+            if (when.values().length == 0 || Arrays.stream(when.values()).anyMatch(String::isBlank)) {
+                throw new IllegalStateException(where + ": availableWhen requires non-blank values");
+            }
+            availableWhen = new GQGateCatalog.AvailableWhen(when.column(), List.of(when.values()));
+        } else if (when.values().length > 0) {
+            throw new IllegalStateException(where + ": availableWhen values require a column");
+        }
         List<FieldBinding> fields = new ArrayList<>();
         if (inputType != null) {
             for (RecordComponent component : inputType.getRecordComponents()) {
@@ -263,7 +280,7 @@ public class GQGateConsoleRegistry implements SmartInitializingSingleton {
             }
         }
         var descriptor = new GQGateCatalog.Action(annotation.id(), annotation.title(), annotation.scope(),
-                annotation.danger(), blankToNull(annotation.confirmation()),
+                annotation.danger(), blankToNull(annotation.confirmation()), availableWhen,
                 fields.stream().map(FieldBinding::descriptor).toList());
         return new ActionBinding(descriptor, invocable(method, bean), inputType, List.copyOf(fields), List.copyOf(kinds),
                 annotation.order());

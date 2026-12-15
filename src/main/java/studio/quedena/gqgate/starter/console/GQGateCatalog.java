@@ -1,6 +1,5 @@
 package studio.quedena.gqgate.starter.console;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import studio.quedena.gqgate.starter.model.*;
 
 import java.util.List;
@@ -13,7 +12,6 @@ public final class GQGateCatalog {
     public record Catalog(String contractVersion, List<Metric> metrics, List<Resource> resources) {
     }
 
-    @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Metric(String id, String title, String subtitle, String section, GQGateWidget widget,
                          GQGateUnit unit, String currency, boolean period) {
     }
@@ -26,7 +24,11 @@ public final class GQGateCatalog {
     }
 
     public record Action(String id, String title, GQGateActionScope scope, boolean danger, String confirmation,
-                         List<Field> fields) {
+                         AvailableWhen availableWhen, List<Field> fields) {
+    }
+
+    /** Null when the action is always available. */
+    public record AvailableWhen(String column, List<String> values) {
     }
 
     public record Field(String id, String label, GQGateFieldType type, boolean required, List<String> options) {

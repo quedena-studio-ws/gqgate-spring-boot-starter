@@ -57,7 +57,9 @@ public class SampleApplication {
 
     record CreateBank(@GQGateField(label = "Nombre") @Size(max = 10) String name,
                       @GQGateField(label = "Tipo") Kind kind,
-                      @GQGateField(label = "Desde", required = false) LocalDate since) {
+                      @GQGateField(label = "Desde", required = false) LocalDate since,
+                      @GQGateField(label = "Agencias", required = false) Integer branches,
+                      @GQGateField(label = "Apertura", required = false) java.time.Instant openedAt) {
     }
 
     record Rename(@GQGateField(label = "Nombre") String name) {
@@ -81,7 +83,8 @@ public class SampleApplication {
             if (input.name().equals("Duplicado")) {
                 throw new GQGateRejectedException("Ya existe", Map.of("name", "Ya existe un banco con ese nombre"));
             }
-            calls.add("create:" + input.name() + ":" + input.kind() + ":" + input.since() + ":" + operator.id() + ":" + operator.idempotencyKey());
+            calls.add("create:" + input.name() + ":" + input.kind() + ":" + input.since() + ":" + input.branches() + ":"
+                    + input.openedAt() + ":" + operator.id() + ":" + operator.idempotencyKey());
             return new GQGateActionResult("Banco agregado");
         }
 
@@ -93,7 +96,8 @@ public class SampleApplication {
             calls.add("rename:" + id + ":" + input.name());
         }
 
-        @GQGateAction(id = "deactivate", title = "Desactivar", danger = true, confirmation = "El banco dejará de ofrecerse", order = 2)
+        @GQGateAction(id = "deactivate", title = "Desactivar", danger = true, confirmation = "El banco dejará de ofrecerse", order = 2,
+                availableWhen = @GQGateWhen(column = "active", values = "true"))
         String deactivate(@GQGateItemId String id) {
             if (id.equals("b2")) {
                 throw new GQGateConflictException("Bank in use");
