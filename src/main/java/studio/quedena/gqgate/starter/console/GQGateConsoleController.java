@@ -1,6 +1,5 @@
 package studio.quedena.gqgate.starter.console;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -47,7 +46,7 @@ public class GQGateConsoleController {
     public Map<String, Object> collectionAction(@PathVariable String resourceId, @PathVariable String actionId,
                                                 @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                                 @RequestHeader(value = "X-GQGate-Operator", required = false) String operator,
-                                                @RequestBody(required = false) JsonNode body) {
+                                                @RequestBody(required = false) Map<String, Object> body) {
         return act(resourceId, actionId, null, key, operator, body);
     }
 
@@ -56,12 +55,12 @@ public class GQGateConsoleController {
                                           @PathVariable String actionId,
                                           @RequestHeader(value = "Idempotency-Key", required = false) String key,
                                           @RequestHeader(value = "X-GQGate-Operator", required = false) String operator,
-                                          @RequestBody(required = false) JsonNode body) {
+                                          @RequestBody(required = false) Map<String, Object> body) {
         return act(resourceId, actionId, itemId, key, operator, body);
     }
 
     private Map<String, Object> act(String resourceId, String actionId, String itemId, String key, String operator,
-                                    JsonNode body) {
+                                    Map<String, Object> body) {
         if (key == null || key.isBlank() || key.length() > 255) {
             throw new GQGateConsoleService.InvalidRequestException("Idempotency-Key header is required (1-255 characters)", Map.of());
         }

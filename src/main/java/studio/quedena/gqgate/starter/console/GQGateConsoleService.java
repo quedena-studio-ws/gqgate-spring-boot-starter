@@ -1,8 +1,5 @@
 package studio.quedena.gqgate.starter.console;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.validation.ConstraintViolation;
 import org.springframework.beans.factory.ObjectProvider;
 import studio.quedena.gqgate.starter.model.*;
@@ -18,13 +15,10 @@ import java.util.*;
 public class GQGateConsoleService {
 
     private final GQGateConsoleRegistry registry;
-    private final ObjectMapper mapper;
     private final ObjectProvider<jakarta.validation.Validator> validator;
 
-    public GQGateConsoleService(GQGateConsoleRegistry registry, ObjectMapper mapper,
-                                ObjectProvider<jakarta.validation.Validator> validator) {
+    public GQGateConsoleService(GQGateConsoleRegistry registry, ObjectProvider<jakarta.validation.Validator> validator) {
         this.registry = registry;
-        this.mapper = mapper;
         this.validator = validator;
     }
 
@@ -113,7 +107,8 @@ public class GQGateConsoleService {
         return body;
     }
 
-    public Map<String, Object> act(String resourceId, String actionId, String itemId, JsonNode body, GQGateOperator operator) {
+    public Map<String, Object> act(String resourceId, String actionId, String itemId, Map<String, Object> body,
+                                   GQGateOperator operator) {
         var resource = registry.resource(resourceId).orElseThrow(() -> new GQGateNotFoundException("Unknown resource"));
         var action = Optional.ofNullable(resource.actions().get(actionId))
                 .orElseThrow(() -> new GQGateNotFoundException("Unknown action"));
@@ -137,49 +132,50 @@ public class GQGateConsoleService {
         return response;
     }
 
-    private Object input(GQGateConsoleRegistry.ActionBinding action, JsonNode body) {
-        JsonNode fields = body == null ? null : body.get("fields");
-        if (fields == null || fields.isNull()) {
-            fields = mapper.createObjectNode();
-        }
-        if (!fields.isObject()) {
+    private Object input(GQGateConsoleRegistry.ActionBinding action, Map<String, Object> body) {
+        Object raw = body == null ? null : body.get("fields");
+        if (raw != null && !(raw instanceof Map<?, ?>)) {
             throw new InvalidRequestException("fields must be an object", Map.of());
         }
+        Map<?, ?> fields = raw == null ? Map.of() : (Map<?, ?>) raw;
         Map<String, String> errors = new LinkedHashMap<>();
         Set<String> declared = new HashSet<>();
-        ObjectNode accepted = mapper.createObjectNode();
+        Map<String, Object> accepted = new LinkedHashMap<>();
         for (var field : action.fields()) {
             var descriptor = field.descriptor();
             declared.add(descriptor.id());
-            JsonNode value = fields.get(descriptor.id());
-            boolean empty = value == null || value.isNull() || value.isTextual() && value.textValue().isBlank();
-            if (empty) {
+            Object value = fields.get(descriptor.id());
+            if (value instanceof String text) {
+                value = text.trim();
+            }
+            if (value == null || value instanceof String text && text.isEmpty()) {
                 if (descriptor.required()) {
                     errors.put(descriptor.id(), "Este campo es obligatorio");
                 }
                 continue;
             }
             String error = typeError(descriptor, value);
+            if (error == null) {
+                try {
+                    accepted.put(descriptor.id(), GQGateInputBinder.convert(value, field.javaType()));
+                } catch (RuntimeException ex) {
+                    error = descriptor.type() == GQGateFieldType.NUMBER ? "Número fuera de rango o con decimales no permitidos"
+                            : "Valor no válido";
+                }
+            }
             if (error != null) {
                 errors.put(descriptor.id(), error);
-                continue;
             }
-            accepted.set(descriptor.id(), value.isTextual() ? mapper.getNodeFactory().textNode(value.textValue().trim()) : value);
         }
-        fields.fieldNames().forEachRemaining(name -> {
-            if (!declared.contains(name)) {
-                errors.put(name, "Campo no declarado");
+        for (Object name : fields.keySet()) {
+            if (!declared.contains(String.valueOf(name))) {
+                errors.put(String.valueOf(name), "Campo no declarado");
             }
-        });
+        }
         if (!errors.isEmpty()) {
             throw new InvalidRequestException("Invalid action fields", errors);
         }
-        Object input;
-        try {
-            input = mapper.treeToValue(accepted, action.inputType());
-        } catch (Exception ex) {
-            throw new InvalidRequestException("Invalid action fields", Map.of());
-        }
+        Object input = GQGateInputBinder.bind(action.inputType(), accepted);
         jakarta.validation.Validator available = validator.getIfAvailable();
         if (available != null) {
             for (ConstraintViolation<Object> violation : available.validate(input)) {
@@ -192,28 +188,27 @@ public class GQGateConsoleService {
         return input;
     }
 
-    private static String typeError(GQGateCatalog.Field field, JsonNode value) {
+    private static String typeError(GQGateCatalog.Field field, Object value) {
         try {
             return switch (field.type()) {
-                case TEXT -> value.isTextual() && value.textValue().length() <= 2000 ? null : "Debe ser un texto";
-                case NUMBER -> value.isNumber() ? null : "Debe ser un número";
-                case BOOLEAN -> value.isBoolean() ? null : "Debe ser verdadero o falso";
+                case TEXT -> value instanceof String text && text.length() <= 2000 ? null : "Debe ser un texto";
+                case NUMBER -> value instanceof Number ? null : "Debe ser un número";
+                case BOOLEAN -> value instanceof Boolean ? null : "Debe ser verdadero o falso";
                 case DATE -> {
-                    if (!value.isTextual()) yield "Debe ser una fecha";
-                    LocalDate.parse(value.textValue());
+                    if (!(value instanceof String text)) yield "Debe ser una fecha";
+                    LocalDate.parse(text);
                     yield null;
                 }
                 case DATETIME -> {
-                    if (!value.isTextual()) yield "Debe ser una fecha y hora";
-                    OffsetDateTime.parse(value.textValue());
+                    if (!(value instanceof String text)) yield "Debe ser una fecha y hora";
+                    OffsetDateTime.parse(text);
                     yield null;
                 }
-                case ENUM -> value.isTextual() && field.options().contains(value.textValue()) ? null : "Opción no válida";
+                case ENUM -> value instanceof String text && field.options().contains(text) ? null : "Opción no válida";
                 case AUTO -> "Tipo no válido";
             };
         } catch (DateTimeParseException ex) {
-            return field.type() == studio.quedena.gqgate.starter.model.GQGateFieldType.DATE
-                    ? "Debe ser una fecha" : "Debe ser una fecha y hora";
+            return field.type() == GQGateFieldType.DATE ? "Debe ser una fecha" : "Debe ser una fecha y hora";
         }
     }
 
