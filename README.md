@@ -25,7 +25,7 @@ Works with **Spring Boot 3.5 and 4.x** (servlet stack with Spring Security), Jav
 <dependency>
     <groupId>com.github.quedena-studio-ws</groupId>
     <artifactId>gqgate-spring-boot-starter</artifactId>
-    <version>v0.2.0</version>
+    <version>v0.2.1</version>
 </dependency>
 ```
 
