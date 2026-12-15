@@ -20,5 +20,7 @@ public @interface GQGateAction {
     boolean danger() default false;
     /** Text GQ Gate shows before sending a dangerous action. */
     String confirmation() default "";
+    /** ITEM actions only: rows on which GQ Gate offers the action, e.g. activate only on inactive records. */
+    GQGateWhen availableWhen() default @GQGateWhen(column = "");
     int order() default 0;
 }

@@ -9,13 +9,21 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - boot: boot3
+            java: '21'
+          - boot: boot4
+            java: '25'
+    name: build (${{ matrix.boot }})
     steps:
       - uses: actions/checkout@v4
-      - name: Set up JDK 21
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: ${{ matrix.java }}
           cache: maven
       - name: Run test suite
-        run: mvn -B verify
+        run: mvn -B clean verify -P${{ matrix.boot }}
